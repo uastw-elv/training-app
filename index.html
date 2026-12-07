@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Training">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Training</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#fff;color:#14181D;
+ font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+ padding:max(24px,env(safe-area-inset-top,0px)) 16px max(24px,env(safe-area-inset-bottom,0px))}
+form{width:min(380px,100%);display:grid;gap:10px}
+img{justify-self:center;border-radius:16px}
+h1{margin:0;text-align:center;font-size:24px}
+p{margin:0;color:#45505C}
+label{font-weight:700;margin-top:6px}
+input{font:inherit;font-size:17px;padding:12px;min-height:48px;border:2px solid #6B7684;border-radius:4px;color:#14181D;background:#fff}
+input[aria-invalid=true]{border-color:#B00020}
+button{appearance:none;font:inherit;font-weight:700;min-height:48px;border:2px solid #14181D;background:#14181D;color:#fff;border-radius:4px;cursor:pointer}
+button:disabled{opacity:.6}
+.err{color:#B00020;font-weight:700;min-height:1.5em}
+:focus-visible{outline:3px solid #0B4F8A;outline-offset:2px}
+#laden{text-align:center;color:#45505C}
+</style>
+</head>
+<body>
+<p id="laden" role="status">Lade …</p>
+<script>
+(function(){
+"use strict";
+var CFG={"salt":"H2D1kYabvzoKer73E1Snlg==","iter":310000,"check":"VFBFMc+f2j3lHUFsYo3c30dwYkAtBgtMBSzn5MLV1qJipPuRWNBiMum+GROZIeI="};
+var LS={get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},
+ set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}},del:function(k){try{localStorage.removeItem(k);}catch(e){}}};
+var te=new TextEncoder(),S=crypto.subtle;
+function dec64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
+function enc64(u){var s="",a=new Uint8Array(u);for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s);}
+function decrypt(key,u){return S.decrypt({name:"AES-GCM",iv:u.subarray(4,16)},key,u.subarray(16));}
+function importRaw(raw){return S.importKey("raw",raw,"AES-GCM",true,["decrypt"]);}
+function pruefe(key){return decrypt(key,dec64(CFG.check)).then(function(){return true;},function(){return false;});}
+function ableiten(pw){return S.importKey("raw",te.encode(pw.normalize("NFC")),"PBKDF2",false,["deriveBits"]).then(function(b){
+ return S.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:dec64(CFG.salt),iterations:CFG.iter},b,256);}).then(importRaw);}
+function starten(key){
+ return fetch("app.enc",{cache:"no-cache"}).then(function(r){if(!r.ok)throw new Error("Laden fehlgeschlagen ("+r.status+")");return r.arrayBuffer();})
+  .then(function(buf){return decrypt(key,new Uint8Array(buf));})
+  .then(function(plain){var html=new TextDecoder().decode(plain);document.open();document.write(html);document.close();});}
+function fehler(msg){document.body.innerHTML='<p role="alert" class="err">'+msg+'</p><button type="button" onclick="location.reload()">Noch einmal versuchen</button>';}
+function frage(){
+ document.body.innerHTML='<form novalidate><img src="icon-192.png" alt="" width="72" height="72"><h1>Training</h1>'+
+  '<p>Der Trainingsplaner ist privat. Gib einmal das Passwort ein, danach merkt sich dieses Gerät es.</p>'+
+  '<label for="pw">Passwort</label><input id="pw" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" aria-describedby="err">'+
+  '<p id="err" class="err" aria-live="assertive"></p><button type="submit">Öffnen</button></form>';
+ var f=document.querySelector("form"),inp=document.getElementById("pw"),err=document.getElementById("err"),btn=f.querySelector("button");
+ inp.focus();
+ f.onsubmit=function(e){e.preventDefault();
+  if(!inp.value){err.textContent="Bitte Passwort eingeben.";inp.setAttribute("aria-invalid","true");inp.focus();return;}
+  btn.disabled=true;btn.textContent="Prüfe …";err.textContent="";
+  ableiten(inp.value).then(function(key){return pruefe(key).then(function(ok){
+   if(!ok){err.textContent="Das Passwort stimmt nicht. Bitte noch einmal versuchen.";inp.setAttribute("aria-invalid","true");
+    btn.disabled=false;btn.textContent="Öffnen";inp.select();return;}
+   return S.exportKey("raw",key).then(function(raw){LS.set("tp-key",enc64(raw));return starten(key);});});})
+  .catch(function(e){fehler("Die App ließ sich nicht öffnen: "+(e&&e.message||e));});};}
+var s=LS.get("tp-key");
+if(!s)frage();
+else importRaw(dec64(s)).then(function(k){return pruefe(k).then(function(ok){if(!ok){LS.del("tp-key");frage();return;}return starten(k);});})
+ .catch(function(e){fehler("Die App ließ sich nicht öffnen: "+(e&&e.message||e));});
+})();
+</script>
+<noscript>Bitte JavaScript aktivieren.</noscript>
+</body>
+</html>
