@@ -1,12 +1,12 @@
-/* Service Worker der Trainings-App. Version: 41-6563d6d2114a
+/* Service Worker der Trainings-App. Version: 42-36be0f3a5095
    Alle Dateien werden beim Installieren geladen (offline nutzbar). Bei Updates werden nur geänderte Dateien neu geladen. */
 const FILES = {
- "app.enc": "50ace3fd5690",
+ "app.enc": "0b1aae30c55b",
  "apple-touch-icon.png": "8b491599dcce",
  "icon-192.png": "1ca1335a1c89",
  "icon-512.png": "87821397c367",
  "icon-maskable-512.png": "7a37a98ca8f6",
- "index.html": "db6a359093cf",
+ "index.html": "9facc7bb3db6",
  "manifest.webmanifest": "adffd7c700ee"
 };
 const APP = "tp-app";
