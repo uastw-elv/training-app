@@ -1,12 +1,12 @@
-/* Service Worker der Trainings-App. Version: 58-98609dd4e810
+/* Service Worker der Trainings-App. Version: 59-8ddce85da450
    Alle Dateien werden beim Installieren geladen (offline nutzbar). Bei Updates werden nur geänderte Dateien neu geladen. */
 const FILES = {
- "app.enc": "3d60d4e38bd4",
+ "app.enc": "6edef06b43b3",
  "apple-touch-icon.png": "8b491599dcce",
  "icon-192.png": "1ca1335a1c89",
  "icon-512.png": "87821397c367",
  "icon-maskable-512.png": "7a37a98ca8f6",
- "index.html": "6d019cdf39cc",
+ "index.html": "79810734a8e3",
  "manifest.webmanifest": "adffd7c700ee"
 };
 const APP = "tp-app";
@@ -44,4 +44,17 @@ self.addEventListener("fetch", e => {
   const h = FILES[p];
   if (!h) return;
   e.respondWith((async () => (await caches.match(keyOf(p, h))) || fetch(req))());
+});
+/* Morgen-Mitteilung: Text kommt verschlüsselt an und ist hier schon entschlüsselt. Safari verlangt, dass jede Nachricht angezeigt wird. */
+self.addEventListener("push", e => {
+  let m = {};
+  try { m = e.data.json(); } catch (x) {}
+  e.waitUntil(self.registration.showNotification(m.t || "Training", { body: m.b || "Dein Programm für heute steht in der App.", icon: "icon-192.png", tag: "morgen", lang: "de" }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const offen = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).find(c => c.url.startsWith(scope()));
+    return offen ? offen.focus() : self.clients.openWindow(scope());
+  })());
 });
